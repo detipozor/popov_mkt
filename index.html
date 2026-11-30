@@ -7,6 +7,8 @@
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="apple-touch-icon" href="assets/favicon-180.png">
+<link rel="preload" as="image" href="assets/turn_still.webp" fetchpriority="high">
+<link rel="preload" as="image" href="assets/turn_sprite.webp">
 <meta name="description" content="Kostiantyn Popov — full-cycle Marketing Manager (real estate, automotive, brand &amp; growth, B2B). 8 case studies with real numbers: ROMI ≈500×, YouTube 800→40k, predictable lead machines. Open to remote, hybrid or relocation.">
 <meta name="author" content="Kostiantyn Popov">
 <meta name="theme-color" content="#0c0f1e">
@@ -836,6 +838,8 @@ html{overflow-x:clip}
 .crt-controls{position:absolute!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;bottom:clamp(16px,4vh,34px)!important;z-index:11!important;align-items:center!important;width:auto!important}
 .tv-ctrls{justify-content:center!important}
 }
+/* perf (LCP): still of frame 15 (frame padded with 2 transparent frames, so it is never upscaled) shown until the head-turn sprite is decoded */
+.bighead.bh-still{background-image:url(assets/turn_still.webp);background-size:300% 100%;background-position:50% 0!important}
 </style>
 </head>
 <body>
@@ -857,7 +861,7 @@ html{overflow-x:clip}
     </div>
   <div class="mascot-wrap" id="mwrap"><div class="mglow" id="mglow" aria-hidden="true"></div>
     <div class="headbox mhead-c" id="mHeadBox"><img class="headstrip" id="mHeadStrip" src="assets/head_sprite.webp" alt="Kostiantyn" width="7560" height="210" loading="lazy"><video class="sadvid" id="mSadVid" muted playsinline preload="none" data-poster="assets/sad_poster.jpg" aria-hidden="true"><source src="assets/sad_mobile.mp4" type="video/mp4"></video></div>
-    <div class="bighead" id="bighead" role="img" aria-label="Kostiantyn Popov"></div>
+    <div class="bighead bh-still" id="bighead" role="img" aria-label="Kostiantyn Popov"></div>
     <div class="mstate manim" id="m_sad" aria-hidden="true"></div>
     <div class="mstate manim" id="m_happy" aria-hidden="true"></div>
     <div class="hero-sub" id="heroSub"></div>
@@ -1205,6 +1209,9 @@ html{overflow-x:clip}
 var media=document.getElementById('media'),osd=document.getElementById('osd'),stat=document.getElementById('stat'),mwrap=document.getElementById('mwrap'),ctrls=document.getElementById('ctrls');var wall=document.getElementById('ptwall');
 var mspr=document.getElementById('bighead'),mSad=document.getElementById('m_sad'),mHap=document.getElementById('m_happy');
 var tgtF=15,curF=15;
+/* perf (LCP): a 47KB still of frame 15 (the idle pose) paints first; the 31-frame sprite swaps in once decoded */
+var sprReady=!(mspr&&mspr.classList.contains('bh-still')),scanT0=-1;
+if(!sprReady){(function(){var im=new Image(),done=false;function go(){if(done)return;done=true;mspr.classList.remove('bh-still');sprReady=true;}im.onload=function(){if(im.decode)im.decode().then(go,go);else go();};im.src='assets/turn_sprite.webp';})();}
 var MOB=window.matchMedia('(max-width:640px)').matches;
 var heroVis=true;(function(){var h=document.getElementById('hero');if(h&&'IntersectionObserver' in window)new IntersectionObserver(function(es){heroVis=es[es.length-1].isIntersecting;}).observe(h);})();
 var mode='idle', off=false, overCtrls=false, returning=false, idleTimer=0;
@@ -1237,10 +1244,10 @@ function raf(){
   requestAnimationFrame(raf);
 }
 requestAnimationFrame(raf);
-if(MOB){(function mobScan(t){requestAnimationFrame(mobScan);if(off||mode==='react'||!heroVis)return;curF=15+13*Math.sin(t/1300);renderSpr();})(0);}
+if(MOB){(function mobScan(t){requestAnimationFrame(mobScan);if(off||mode==='react'||!heroVis||!sprReady)return;if(scanT0<0)scanT0=t;curF=15+13*Math.sin((t-scanT0)/1300);renderSpr();})(0);}
 function startReturn(){returning=true;tgtF=15;}
 window.addEventListener('pointermove',function(e){
-  if(off||overCtrls||mode==='react'||MOB||!heroVis)return;
+  if(off||overCtrls||mode==='react'||MOB||!heroVis||!sprReady)return;
   var dx=e.clientX-(window.innerWidth*0.5);
   var gx=Math.max(-1,Math.min(1, dx/(window.innerWidth*0.5)));
   returning=false; toFollow();
